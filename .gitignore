@@ -1,0 +1,22 @@
+# Dependencies & build artifacts
+node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+
+# Logs & local environment
+logs
+*.log
+.env
+.env.*
+*.local
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Root duplicate source videos (served asset lives in public/intro-laptop.mp4)
+/YTSave.to_YouTube_Media_*.mp4
+/computer_opening_upscaled_1080p.mp4

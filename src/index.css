@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Switzer", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Switzer", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #000000;
+    color: #ffffff;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+}
+
+/* Dual-layer vertical letter roller inspired by crz.studio navigation */
+.roller {
+  position: relative;
+  display: inline-block;
+  height: 1.2em;
+  overflow: hidden;
+  line-height: 1.2em;
+  vertical-align: top;
+}
+
+.roller-track {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.roller:hover .roller-track,
+.roller:focus-visible .roller-track,
+.group:hover .roller-track,
+.group:focus-visible .roller-track {
+  transform: translateY(-50%);
+}
+
+.roller-copy {
+  display: block;
+  height: 1.2em;
+  line-height: 1.2em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roller-track {
+    transition: none;
+  }
+  .roller:hover .roller-track,
+  .roller:focus-visible .roller-track {
+    transform: none;
+  }
+}
