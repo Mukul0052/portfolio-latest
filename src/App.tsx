@@ -129,26 +129,22 @@ export function App() {
         <Header isLightBg={isLightHeader} isScrolled={isScrolled} onNavigate={handleNavigate} />
       </div>
 
-      {/* Phase 1: Sticky WebGL Hero — stays pinned underneath as #about glides upward over it */}
+      {/* Phase 1: Sticky WebGL Hero — centered name lockup with tagline underneath */}
       <section
         ref={heroRef}
-        className="sticky top-0 z-0 flex min-h-svh w-full flex-col justify-between overflow-hidden bg-black px-5 pb-3 pt-28 sm:px-8 sm:pb-4 sm:pt-32"
+        className="sticky top-0 z-0 flex min-h-svh w-full flex-col items-center justify-center overflow-hidden bg-black px-5 pt-20 pb-10 sm:px-8 sm:pt-24 sm:pb-12"
       >
         <LiquidFlowCanvas paused={isHeroCovered} />
 
-        {/* Spacer pushes mid-left tagline into natural optical center */}
-        <div className="relative z-10 my-auto py-10 sm:py-12">
-          <p className="max-w-[330px] sm:max-w-[490px] text-[21px] sm:text-[26px] md:text-[28px] font-normal leading-[1.24] tracking-[-0.02em] text-white/92">
+        <div className="relative z-10 flex w-full flex-col items-center text-center">
+          <h1 className="font-[family-name:var(--font-display)] mx-auto w-full select-none font-extrabold uppercase leading-[0.84] tracking-[-0.02em] text-white text-[18.5vw] sm:text-[13.5vw] sm:whitespace-nowrap">
+            MUKUL BHARDWAJ
+          </h1>
+
+          <p className="mt-5 sm:mt-7 max-w-[330px] sm:max-w-[540px] text-[18px] sm:text-[23px] md:text-[25px] font-normal leading-[1.3] tracking-[-0.015em] text-white/88">
             A B.Tech CSE student engineering fast, reliable web applications from{' '}
             <em className="italic font-normal text-white pr-[0.08em]">frontend</em> to database.
           </p>
-        </div>
-
-        {/* Edge-to-edge bottom monumental wordmark, horizontally centered */}
-        <div className="relative z-10 w-full select-none text-center">
-          <h1 className="font-[family-name:var(--font-display)] mx-auto w-full font-extrabold uppercase leading-[0.82] tracking-[-0.02em] text-white text-[19.5vw] sm:text-[14.2vw] sm:whitespace-nowrap">
-            MUKUL BHARDWAJ
-          </h1>
         </div>
       </section>
 

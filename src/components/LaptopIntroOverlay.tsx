@@ -196,21 +196,21 @@ export function LaptopIntroOverlay({ onProgress, onComplete }: LaptopIntroOverla
         const dur = Math.max(video.duration || 5, 0.1);
         const t = Math.min(1, video.currentTime / dur);
 
-        // Calibrated to the 1080p MacBook screen bounds as lid opens and camera pushes in
-        let scale = 0.33;
-        let offsetY = 12;
+        // Calibrated to the centered Hero lockup inside the opening 1080p MacBook screen
+        let scale = 0.34;
+        let offsetY = 5;
         if (t < 0.42) {
           const k = t / 0.42;
-          scale = 0.33 + k * 0.04;
-          offsetY = 12 - k * 9;
+          scale = 0.34 + k * 0.04;
+          offsetY = 5 - k * 3;
         } else if (t < 0.72) {
           const k = (t - 0.42) / 0.30;
-          scale = 0.37 + k * 0.16;
-          offsetY = 3 - k * 2;
+          scale = 0.38 + k * 0.16;
+          offsetY = 2 - k * 1;
         } else {
           const k = Math.min(1, (t - 0.72) / 0.22);
           const eased = k * k * (3 - 2 * k);
-          scale = 0.53 + eased * 0.47;
+          scale = 0.54 + eased * 0.46;
           offsetY = 1 * (1 - eased);
         }
         onProgress(scale, offsetY);
