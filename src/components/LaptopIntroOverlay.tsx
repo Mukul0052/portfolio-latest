@@ -171,7 +171,8 @@ export function LaptopIntroOverlay({ onProgress, onComplete }: LaptopIntroOverla
     window.addEventListener('keydown', onKeyDown);
 
     const syncSize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // 1080p video already fills desktop sharply at DPR 1 without 1.5x texture oversampling
+      const dpr = 1;
       const w = window.innerWidth;
       const h = window.innerHeight;
       canvas.width = Math.round(w * dpr);

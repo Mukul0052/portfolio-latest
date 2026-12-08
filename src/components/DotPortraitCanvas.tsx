@@ -245,9 +245,9 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
       width = Math.max(180, Math.round(rect.width));
       height = Math.max(180, Math.round(rect.height));
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -301,8 +301,12 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
     window.addEventListener('resize', onResize);
 
     let rafId = 0;
+    let isVisible = true;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (!isVisible && !prefersReducedMotion) return;
+
       const time = now * 0.001;
       const p = prefersReducedMotion ? 0.5 : progressRef.current;
 
@@ -377,10 +381,21 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
         ctx.fill();
       }
 
-      if (!prefersReducedMotion) {
+      if (!prefersReducedMotion && isVisible) {
         rafId = requestAnimationFrame(tick);
       }
     };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = Boolean(entry?.isIntersecting);
+        if (isVisible && !prefersReducedMotion && !rafId) {
+          rafId = requestAnimationFrame(tick);
+        }
+      },
+      { threshold: 0.01 },
+    );
+    observer.observe(container);
 
     if (prefersReducedMotion) {
       tick(0);
@@ -390,6 +405,7 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
 
     return () => {
       cancelled = true;
+      observer.disconnect();
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
-const TRAIL_LEN = 20;
+const TRAIL_LEN = 12;
+
+interface LiquidFlowCanvasProps {
+  paused?: boolean;
+}
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -45,7 +49,8 @@ const fragmentShader = /* glsl */ `
     float v = 0.0;
     float a = 0.5;
     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-    for (int i = 0; i < 4; i++) {
+    // 3 octaves cut ~25% noise math per pixel while keeping large liquid folds identical
+    for (int i = 0; i < 3; i++) {
       v += a * noise(p);
       p = rot * p * 2.02 + vec2(17.1, 31.7);
       a *= 0.5;
@@ -137,7 +142,7 @@ const fragmentShader = /* glsl */ `
     // Muted emerald / mint shimmer along steep ridges and tight cursor wake
     float slope = length(normal.xy);
     float emeraldMask = smoothstep(0.32, 0.85, slope) * (0.14 + trailEnergy * 0.85);
-    float crest = smoothstep(0.50, 0.78, liquidHeight(p + normal.xy * 0.010, dummy));
+    float crest = smoothstep(0.48, 0.78, h);
     vec3 emeraldTint = mix(vec3(0.04, 0.36, 0.26), vec3(0.24, 0.72, 0.54), crest);
     baseColor += emeraldTint * emeraldMask * 0.52;
 
@@ -151,9 +156,22 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function LiquidFlowCanvas() {
+function getRenderScale(): number {
+  return window.innerWidth < 768 ? 0.65 : 0.75;
+}
+
+export function LiquidFlowCanvas({ paused = false }: LiquidFlowCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(paused);
+  const resumeRef = useRef<(() => void) | null>(null);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) {
+      resumeRef.current?.();
+    }
+  }, [paused]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -173,7 +191,7 @@ export function LiquidFlowCanvas() {
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const dpr = getRenderScale();
     renderer.setPixelRatio(dpr);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.domElement.style.display = 'block';
@@ -233,7 +251,7 @@ export function LiquidFlowCanvas() {
 
     const onResize = () => {
       if (!container || !container.clientWidth || !container.clientHeight) return;
-      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const nextDpr = getRenderScale();
       renderer.setPixelRatio(nextDpr);
       renderer.setSize(container.clientWidth, container.clientHeight);
       uniforms.uResolution.value.set(container.clientWidth * nextDpr, container.clientHeight * nextDpr);
@@ -249,7 +267,8 @@ export function LiquidFlowCanvas() {
 
     const renderFrame = (now: number) => {
       rafId = 0;
-      if (!isVisible && !prefersReducedMotion) return;
+      const active = isVisible && !pausedRef.current;
+      if (!active && !prefersReducedMotion) return;
 
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -288,30 +307,36 @@ export function LiquidFlowCanvas() {
       prevMouse.copy(uniforms.uMouse.value);
       renderer.render(scene, camera);
 
-      if (!prefersReducedMotion && isVisible) {
+      if (!prefersReducedMotion && isVisible && !pausedRef.current) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
+    const wakeLoop = () => {
+      if (isVisible && !pausedRef.current && !prefersReducedMotion && !rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+    resumeRef.current = wakeLoop;
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisible = Boolean(entry?.isIntersecting);
-        if (isVisible && !prefersReducedMotion && !rafId) {
-          lastTime = performance.now();
-          rafId = requestAnimationFrame(renderFrame);
-        }
+        wakeLoop();
       },
       { threshold: 0.01 },
     );
     observer.observe(container);
 
-    if (prefersReducedMotion) {
-      renderer.render(scene, camera);
-    } else {
+    // Always draw one initial frame so paused canvases are ready behind curtains
+    renderer.render(scene, camera);
+    if (!prefersReducedMotion && !pausedRef.current) {
       rafId = requestAnimationFrame(renderFrame);
     }
 
     return () => {
+      resumeRef.current = null;
       cancelAnimationFrame(rafId);
       observer.disconnect();
       resizeObserver.disconnect();

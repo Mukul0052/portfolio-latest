@@ -17,6 +17,7 @@ export function App() {
   const heroRef = useRef<HTMLElement>(null);
   const [isLightHeader, setIsLightHeader] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isHeroCovered, setIsHeroCovered] = useState(false);
   const [showIntro, setShowIntro] = useState(ENABLE_LAPTOP_INTRO);
 
   const handleIntroProgress = useCallback((scale: number, offsetYPercent: number) => {
@@ -60,6 +61,9 @@ export function App() {
 
     const syncHeaderPolarity = () => {
       setIsScrolled(window.scrollY > 40);
+
+      const aboutEl = document.getElementById('about');
+      setIsHeroCovered(Boolean(aboutEl && aboutEl.getBoundingClientRect().top <= 0));
 
       // Flip header to dark-on-light whenever any light section spans the top 48px band
       const overLight = LIGHT_SECTION_IDS.some((id) => {
@@ -130,7 +134,7 @@ export function App() {
         ref={heroRef}
         className="sticky top-0 z-0 flex min-h-svh w-full flex-col justify-between overflow-hidden bg-black px-5 pb-3 pt-28 sm:px-8 sm:pb-4 sm:pt-32"
       >
-        <LiquidFlowCanvas />
+        <LiquidFlowCanvas paused={isHeroCovered} />
 
         {/* Spacer pushes mid-left tagline into natural optical center */}
         <div className="relative z-10 my-auto py-10 sm:py-12">

@@ -101,7 +101,9 @@ export function AboutSection() {
                     : 0;
 
                 const opacity = (0.16 + 0.84 * enterT) * (1 - exitT * 0.85);
-                const blurPx = (1 - enterT) * 5 + exitT * 4;
+                const isTransitioning =
+                  (enterT > 0.02 && enterT < 0.98) || (exitT > 0.02 && exitT < 0.98);
+                const blurPx = isTransitioning ? (1 - enterT) * 4.5 + exitT * 3.5 : 0;
                 const translateY = (1 - enterT) * 10 - exitT * 8;
 
                 return (
@@ -109,10 +111,13 @@ export function AboutSection() {
                     key={`${word}-${idx}`}
                     style={{
                       opacity,
-                      filter: blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : 'none',
-                      transform: `translateY(${translateY.toFixed(1)}px)`,
+                      filter: blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : undefined,
+                      transform:
+                        Math.abs(translateY) > 0.2
+                          ? `translateY(${translateY.toFixed(1)}px)`
+                          : undefined,
                     }}
-                    className="mr-[0.26em] inline-block will-change-[opacity,transform,filter]"
+                    className="mr-[0.26em] inline-block"
                   >
                     {word}
                   </span>

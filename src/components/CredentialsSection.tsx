@@ -58,6 +58,8 @@ const COLUMNS: CredentialColumn[] = [
 export function CredentialsSection() {
   // Allows touch/click toggling in addition to desktop hover curtain slide
   const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const isAnyCurtainOpen = pinnedIdx !== null || hoveredIdx !== null;
 
   return (
     <section
@@ -94,8 +96,8 @@ export function CredentialsSection() {
 
         {/* 3-Column Tall Architectural Grid over a Live Shared WebGL Liquid Canvas */}
         <div className="relative overflow-hidden border-t border-l border-[#E0E0E0] bg-black">
-          {/* Live interactive WebGL shader sits behind all 3 sliding paper curtains */}
-          <LiquidFlowCanvas />
+          {/* Live interactive WebGL shader pauses while all 3 paper curtains are closed */}
+          <LiquidFlowCanvas paused={!isAnyCurtainOpen} />
 
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-3">
             {COLUMNS.map((col, idx) => {
@@ -103,6 +105,8 @@ export function CredentialsSection() {
               return (
                 <article
                   key={col.index}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
                   onClick={() => setPinnedIdx((prev) => (prev === idx ? null : idx))}
                   className={`group relative flex min-h-[380px] sm:min-h-[440px] lg:min-h-[58svh] cursor-pointer flex-col justify-between gap-10 overflow-hidden border-r border-b border-[#E0E0E0]/80 p-6 sm:p-8 lg:p-10 transition-colors duration-500 ${
                     isOpen ? 'text-white' : 'text-[#0A0A0A] hover:text-white focus-within:text-white'
