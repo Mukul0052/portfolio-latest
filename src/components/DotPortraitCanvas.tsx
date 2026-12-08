@@ -15,6 +15,11 @@ interface Particle {
   phase: number;
 }
 
+interface ColorBucket {
+  color: string;
+  particles: Particle[];
+}
+
 interface DotPortraitCanvasProps {
   progressRef: MutableRefObject<number>;
 }
@@ -116,15 +121,15 @@ function tryLoadPortraitImage(): Promise<HTMLImageElement | null> {
   });
 }
 
-function buildParticlesFromCanvas(
+function buildColorBucketsFromCanvas(
   sampleCtx: CanvasRenderingContext2D,
   sw: number,
   sh: number,
   displayW: number,
   displayH: number,
-): Particle[] {
+): ColorBucket[] {
   const data = sampleCtx.getImageData(0, 0, sw, sh).data;
-  const particles: Particle[] = [];
+  const bucketMap = new Map<string, Particle[]>();
 
   const getLum = (px: number, py: number) => {
     const cx = Math.max(0, Math.min(sw - 1, px));
@@ -133,7 +138,7 @@ function buildParticlesFromCanvas(
     return (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
   };
 
-  // Crisp staggered halftone grid with quantized radius buckets for 60fps rendering
+  // Crisp staggered halftone grid batched into quantized color buckets for 60fps
   const step = displayW >= 280 ? 2 : 3;
   const radiusScale = Math.max(0.68, displayW / 380);
   const cx = displayW * 0.5;
@@ -150,6 +155,10 @@ function buildParticlesFromCanvas(
       const alpha = data[i + 3] / 255;
       if (alpha < 0.2) continue;
 
+      const rRaw = data[i];
+      const gRaw = data[i + 1];
+      const bRaw = data[i + 2];
+
       const lum = getLum(x, y);
       // Skip pure white studio background while keeping bright skin mid-tones
       if (lum > 0.94) continue;
@@ -158,13 +167,24 @@ function buildParticlesFromCanvas(
       // Local edge contrast sharpens eyes, eyebrows, nose, lips, and collar folds
       const avgNeighbor =
         (getLum(x - 2, y) + getLum(x + 2, y) + getLum(x, y - 2) + getLum(x, y + 2)) * 0.25;
-      const detail = Math.max(0, avgNeighbor - lum) * 2.6;
+      const detail = Math.max(0, avgNeighbor - lum) * 2.4;
       const tone = Math.min(1, Math.pow(darkness, 0.76) * 0.92 + detail);
       if (tone < 0.12) continue;
 
       // Soft bottom feathering so the torso fades naturally into the paper
       const bottomFade = y > sh * 0.88 ? Math.max(0, (sh - y) / (sh * 0.12)) : 1;
       if (bottomFade < 0.15) continue;
+
+      // Gentle saturation & midtone depth boost keeps colored skin/eyes vivid on #FAFAFA paper
+      const gray = 0.299 * rRaw + 0.587 * gRaw + 0.114 * bRaw;
+      const satBoost = 1.24;
+      const skinPull = lum > 0.52 ? 0.85 : 1.0;
+      const shade = Math.max(0.68, skinPull - detail * 0.28);
+      const q = (v: number) => Math.min(255, Math.max(0, Math.round((v / 20)) * 20));
+      const rQ = q((gray + (rRaw - gray) * satBoost) * shade);
+      const gQ = q((gray + (gRaw - gray) * satBoost) * shade);
+      const bQ = q((gray + (bRaw - gray) * satBoost) * shade);
+      const colorKey = `rgb(${rQ},${gQ},${bQ})`;
 
       // Subtle organic jitter prevents sterile digital scanlines
       const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
@@ -188,9 +208,14 @@ function buildParticlesFromCanvas(
       const ex = tx + Math.cos(angle) * exitDist;
       const ey = ty + Math.sin(angle) * exitDist * 0.9 - 70;
 
-      const dotR = (0.36 + tone * 0.96) * radiusScale * (0.55 + 0.45 * bottomFade);
+      const dotR = (0.60 + tone * 0.84) * radiusScale * (0.55 + 0.45 * bottomFade);
 
-      particles.push({
+      let list = bucketMap.get(colorKey);
+      if (!list) {
+        list = [];
+        bucketMap.set(colorKey, list);
+      }
+      list.push({
         tx,
         ty,
         sx,
@@ -207,7 +232,7 @@ function buildParticlesFromCanvas(
     }
   }
 
-  return particles;
+  return Array.from(bucketMap, ([color, particles]) => ({ color, particles }));
 }
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -227,7 +252,7 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    let particles: Particle[] = [];
+    let colorBuckets: ColorBucket[] = [];
     let width = 0;
     let height = 0;
     let pointerX = -9999;
@@ -271,7 +296,7 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
         drawPlaceholderPortrait(sampleCtx, sw, sh);
       }
 
-      particles = buildParticlesFromCanvas(sampleCtx, sw, sh, width, height);
+      colorBuckets = buildColorBucketsFromCanvas(sampleCtx, sw, sh, width, height);
     };
 
     tryLoadPortraitImage().then((img) => {
@@ -331,54 +356,62 @@ export function DotPortraitCanvas({ progressRef }: DotPortraitCanvasProps) {
       }
 
       if (baseAlpha > 0.01) {
-        ctx.fillStyle = `rgba(10, 10, 10, ${baseAlpha.toFixed(3)})`;
-        ctx.beginPath();
+        ctx.globalAlpha = baseAlpha;
 
-        for (let i = 0; i < particles.length; i++) {
-          const pt = particles[i];
+        for (let b = 0; b < colorBuckets.length; b++) {
+          const bucket = colorBuckets[b];
+          const list = bucket.particles;
+          ctx.fillStyle = bucket.color;
+          ctx.beginPath();
 
-          let goalX = pt.tx;
-          let goalY = pt.ty;
+          for (let i = 0; i < list.length; i++) {
+            const pt = list[i];
 
-          if (p < 0.32) {
-            goalX = pt.sx + (pt.tx - pt.sx) * assembleT;
-            goalY = pt.sy + (pt.ty - pt.sy) * assembleT;
-          } else if (p > 0.72) {
-            goalX = pt.tx + (pt.ex - pt.tx) * exitT;
-            goalY = pt.ty + (pt.ey - pt.ty) * exitT;
-          } else if (!prefersReducedMotion) {
-            // Subtle organic breathing when assembled
-            goalX += Math.sin(time * 1.1 + pt.phase) * 0.45;
-            goalY += Math.cos(time * 0.9 + pt.phase) * 0.45;
-          }
+            let goalX = pt.tx;
+            let goalY = pt.ty;
 
-          // Magnetic cursor repulsion when hovering portrait
-          if (pointerActive && p >= 0.15 && p <= 0.88) {
-            const dx = pt.x - pointerX;
-            const dy = pt.y - pointerY;
-            const distSq = dx * dx + dy * dy;
-            const radius = 64;
-            if (distSq < radius * radius && distSq > 0.01) {
-              const dist = Math.sqrt(distSq);
-              const force = ((radius - dist) / radius) * 3.8;
-              pt.vx += (dx / dist) * force;
-              pt.vy += (dy / dist) * force;
+            if (p < 0.32) {
+              goalX = pt.sx + (pt.tx - pt.sx) * assembleT;
+              goalY = pt.sy + (pt.ty - pt.sy) * assembleT;
+            } else if (p > 0.72) {
+              goalX = pt.tx + (pt.ex - pt.tx) * exitT;
+              goalY = pt.ty + (pt.ey - pt.ty) * exitT;
+            } else if (!prefersReducedMotion) {
+              // Subtle organic breathing when assembled
+              goalX += Math.sin(time * 1.1 + pt.phase) * 0.45;
+              goalY += Math.cos(time * 0.9 + pt.phase) * 0.45;
             }
+
+            // Magnetic cursor repulsion when hovering portrait
+            if (pointerActive && p >= 0.15 && p <= 0.88) {
+              const dx = pt.x - pointerX;
+              const dy = pt.y - pointerY;
+              const distSq = dx * dx + dy * dy;
+              const radius = 64;
+              if (distSq < radius * radius && distSq > 0.01) {
+                const dist = Math.sqrt(distSq);
+                const force = ((radius - dist) / radius) * 3.8;
+                pt.vx += (dx / dist) * force;
+                pt.vy += (dy / dist) * force;
+              }
+            }
+
+            // Spring back to scroll-interpolated target
+            pt.vx += (goalX - pt.x) * 0.18;
+            pt.vy += (goalY - pt.y) * 0.18;
+            pt.vx *= 0.72;
+            pt.vy *= 0.72;
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+
+            ctx.moveTo(pt.x + pt.r, pt.y);
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
           }
 
-          // Spring back to scroll-interpolated target
-          pt.vx += (goalX - pt.x) * 0.18;
-          pt.vy += (goalY - pt.y) * 0.18;
-          pt.vx *= 0.72;
-          pt.vy *= 0.72;
-          pt.x += pt.vx;
-          pt.y += pt.vy;
-
-          ctx.moveTo(pt.x + pt.r, pt.y);
-          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
       if (!prefersReducedMotion && isVisible) {
